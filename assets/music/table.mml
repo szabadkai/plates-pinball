@@ -1,0 +1,47 @@
+; THE THREE WANDERERS, main play loop. D minor, night road through the desert.
+; The wanderer theme: rising d-f-a to the octave, a stepwise fall, then it walks
+; down through C, B-flat and A before climbing again in the second half.
+;   sid1  kick, snare, hat and walking bass on one voice
+;   sid2  arpeggiated chords
+;   sid3  lead: the theme, filtered pulse with a sweeping cutoff
+tempo 120
+swing 52
+bars 16
+
+inst kick  wave=n,p arp=36,19,12,7,3,0,-3,-5,-7,-9 pw=50 adsr=0,8,0,0
+inst snare wave=n,n,p,n arp=31,31,5,29,27 pw=50 adsr=0,10,0,0
+inst hat   wave=n arp=60 adsr=0,2,0,0
+inst bass  wave=p pw=20-45/1 adsr=0,10,11,2 filter=lp cut=180-900/14 res=0.85
+inst arp   wave=p arp=12,0 pw=10-45/1 adsr=0,12,6,3
+inst lead  wave=s,p pw=20-50/1.2 vib=0.25 slide=-2/5 adsr=1,14,11,5 filter=lp cut=900-2600/18 res=0.4
+
+$k: @kick v13 o2 c
+$s: @snare v12 o3 g
+$h: @hat v4 o3 c
+$b: @bass v11 o2
+
+; ---- sid1 (l8): kick, root, hat, root, snare, fifth, hat, root
+$dm: $k $b d $h $b d $s $b a $h $b d |
+$c:  $k $b c $h $b c $s $b g $h $b c |
+$bb: $k $b <b-> $h $b <b-> $s $b f $h $b <b-> |
+$a:  $k $b <a> $h $b <a> $s $b e $h $b c+ |
+$f:  $k $b f $h $b f $s $b >c< $h $b f |
+$g:  $k $b g $h $b g $s $b >d< $h $b g |
+
+sid1: l8 q7
+sid1: $dm $dm $c $c $bb $bb $a $a
+sid1: $dm $f $c $g $bb $c $a $a
+
+; ---- sid2: chords, a dotted half then a quarter
+sid2: @arp v8 o4 q8
+sid2: {dfa}2. {dfa}4 | {dfa}2. {dfa}4 | {ceg}2. {ceg}4 | {ceg}2. {ceg}4 |
+sid2: {dfb-}2. {dfb-}4 | {dfb-}2. {dfb-}4 | {c+ea}2. {c+ea}4 | {c+ea}2. {c+ea}4 |
+sid2: {dfa}2. {dfa}4 | {cfa}2. {cfa}4 | {ceg}2. {ceg}4 | {dgb}2. {dgb}4 |
+sid2: {dfb-}2. {dfb-}4 | {ceg}2. {ceg}4 | {c+ea}2. {c+ea}4 | {c+ea}2. {c+ea}4 |
+
+; ---- sid3: the theme
+sid3: @lead v11 q7
+sid3: o4 d4 f8 a8 o5 d4 c8 o4 a8 | o4 a2. r4 | o4 g4 e8 g8 o5 c4 o4 b-8 g8 | o4 g2. r4 |
+sid3: o4 f4 d8 f8 b-4 a8 g8 | o4 f2 d4 f4 | o4 e4 c+8 e8 a4 g8 e8 | o4 e2. r4 |
+sid3: o4 d4 f8 a8 o5 d4 e8 f8 | o5 e4 d4 c4 o4 a4 | o4 g4 o5 c8 d8 e4 d8 c8 | o5 d2 o4 b4 g4 |
+sid3: o4 b-4 o5 d8 f8 d4 c8 o4 b-8 | o4 g4 e8 g8 o5 c4 o4 b-8 g8 | o4 a4 o5 c+8 e8 a4 g8 e8 | o5 c+2 o4 a4 r4 |

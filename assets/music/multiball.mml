@@ -1,0 +1,36 @@
+; TRANSLATED multiball. The wanderer theme turned bright: D mixolydian, faster,
+; sixteenth hats and a doubled lead an octave up on the second pass.
+;   sid1  drums and driving bass
+;   sid2  fast arpeggios
+;   sid3  lead
+tempo 144
+swing 50
+bars 8
+
+inst kick  wave=n,p arp=36,17,10,5,0,-4,-7,-9,-11,-12 pw=50 adsr=0,11,0,0
+inst snare wave=n,n,p,n arp=31,31,5,29,27 pw=50 adsr=0,10,0,0
+inst hat   wave=n arp=60 adsr=0,2,0,0
+inst bass  wave=p pw=15-60/1.5 adsr=0,10,10,2 filter=lp cut=250-1800/25 res=0.8
+inst arp   wave=p arp=12,0 pw=10-45/1 adsr=0,10,6,2
+inst lead  wave=s,p pw=20-50/1.2 vib=0.25 adsr=0,14,12,4 filter=lp cut=1400-3400/24 res=0.35
+
+$k: @kick v13 o2 c
+$s: @snare v12 o3 g
+$h: @hat v5 o3 c
+$b: @bass v11 o2
+
+$d: $k $b d $h $b d $s $b a $h $b >d< |
+$c: $k $b c $h $b c $s $b g $h $b >c< |
+$g: $k $b g $h $b g $s $b >d< $h $b g |
+$a: $k $b a $h $b a $s $b >e< $h $s |
+
+sid1: l8 q7
+sid1: $d $d $c $c $g $g $a $a
+
+sid2: @arp v7 o4 q8 l16
+sid2: [{df+a}8]8 | [{df+a}8]8 | [{ceg}8]8 | [{ceg}8]8 |
+sid2: [{dgb}8]8 | [{dgb}8]8 | [{c+ea}8]8 | [{c+ea}8]8 |
+
+sid3: @lead v11 q7
+sid3: o4 d4 f+8 a8 o5 d4 c8 o4 a8 | o4 a2 o5 d4 e4 | o4 g4 e8 g8 o5 c4 o4 b8 g8 | o4 g2 o5 c4 d4 |
+sid3: o4 b4 g8 b8 o5 d4 c8 o4 b8 | o5 d2 o4 b4 g4 | o4 a4 o5 c+8 e8 a4 g8 e8 | o5 e2 c+4 o4 a4 |

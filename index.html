@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#000000">
+  <title>The Three Wanderers</title>
+  <style>
+    :root { --ink: #f2c45a; --ground: #0d0905; }
+    html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    #app { margin: 0 auto; height: 100%; display: flex; flex-direction: column; position: relative; }
+    #dmd { display: block; background: #000; }
+    #view { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: var(--ground); }
+    #palette { position: absolute; right: 6px; top: calc(25vw + 6px); max-width: 40px; background: none; border: 1px solid var(--ink); color: var(--ink); border-radius: 6px; font: 10px ui-monospace, monospace; padding: 3px 5px; opacity: 0.5; display: none; }
+    @media (hover: hover) { #palette { display: block; top: auto; bottom: 90px; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <canvas id="dmd"></canvas>
+    <canvas id="view"></canvas>
+    <button id="palette" title="Palette (P)">P</button>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

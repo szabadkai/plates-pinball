@@ -1,0 +1,75 @@
+// Placeholder synth effects (WebAudio). To be replaced by chip.js tunes and
+// ElevenLabs callouts.
+export class Sfx {
+  constructor() {
+    this.ctx = null;
+  }
+
+  unlock() {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.35;
+      this.master.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  tone(f0, f1, dur, type = 'square', vol = 0.3, delay = 0) {
+    const c = this.ctx, t = c.currentTime + delay;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  noise(dur, vol = 0.3, hp = 800, delay = 0) {
+    const c = this.ctx, t = c.currentTime + delay;
+    const len = Math.ceil(c.sampleRate * dur);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = buf;
+    f.type = 'highpass';
+    f.frequency.value = hp;
+    g.gain.value = vol;
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t);
+  }
+
+  arp(notes, step, type = 'square', vol = 0.18) {
+    notes.forEach((n, i) => this.tone(n, n, step * 1.6, type, vol, i * step));
+  }
+
+  play(name) {
+    if (!this.ctx || this.ctx.state !== 'running') return;
+    switch (name) {
+      case 'flip': this.noise(0.04, 0.25, 2000); break;
+      case 'bumper': this.tone(880, 220, 0.12, 'square', 0.25); break;
+      case 'sling': this.noise(0.06, 0.3, 400); this.tone(300, 120, 0.06, 'triangle', 0.3); break;
+      case 'drop': this.tone(1200, 600, 0.05, 'square', 0.15); break;
+      case 'reset': this.noise(0.08, 0.2, 300); break;
+      case 'lane': this.tone(660, 990, 0.08, 'triangle', 0.2); break;
+      case 'rampUp': this.tone(200, 600, 0.35, 'triangle', 0.15); break;
+      case 'ramp': this.arp([523, 659, 784, 1047], 0.06); break;
+      case 'stone': this.arp([1047, 1568], 0.07, 'triangle', 0.2); break;
+      case 'scoop': this.tone(160, 60, 0.3, 'sine', 0.5); break;
+      case 'eject': this.noise(0.1, 0.3, 200); break;
+      case 'launch': this.noise(0.15, 0.3, 300); break;
+      case 'nephite': this.arp([392, 494, 587, 784, 988], 0.08, 'triangle', 0.2); break;
+      case 'multiball': this.arp([262, 330, 392, 523, 392, 523, 659, 784, 1047], 0.09); break;
+      case 'jackpot': this.arp([784, 988, 1175, 1568, 1175, 1568], 0.07); break;
+      case 'crossing': this.arp([196, 262, 330, 392, 523, 659, 784, 1047], 0.1, 'sawtooth', 0.14); break;
+      case 'save': this.arp([659, 523, 659], 0.08, 'triangle'); break;
+      case 'drain': this.tone(440, 55, 0.8, 'sawtooth', 0.15); break;
+      case 'start': this.arp([392, 523, 659, 784], 0.1, 'triangle', 0.22); break;
+      case 'over': this.arp([392, 330, 262, 196], 0.18, 'triangle', 0.22); break;
+    }
+  }
+}

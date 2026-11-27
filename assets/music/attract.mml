@@ -1,0 +1,23 @@
+; Attract mode: the wanderer theme alone at walking pace, a harp and a soft
+; flute, no drums, so the narrator's welcome sits on top.
+;   sid1  low bass on the beat
+;   sid2  harp, broken chords
+;   sid3  flute: the theme
+tempo 84
+swing 54
+bars 8
+
+inst bass  wave=t adsr=0,14,9,3
+inst harp  wave=p arp=12,0 pw=18-40/0.6 adsr=0,16,3,6
+inst flute wave=t vib=0.2 adsr=2,12,12,5
+
+sid1: @bass v7 o2 l2 q7
+sid1: d d | d d | c c | c c | <b- b- | b- b- | a a | a a> |
+
+sid2: @harp v8 l8 q8
+sid2: o3 d a >d f a f d <a | o3 d a >d f a f d <a | o3 c g >c e g e c <g | o3 c g >c e g e c <g |
+sid2: o2 b- >f b- >d f d <b- f | o2 b- >f b- >d f d <b- f | o2 a >e a >c+ e c+ <a e | o2 a >e a >c+ e c+ <a e |
+
+sid3: @flute v10 q7
+sid3: o4 d4 f8 a8 o5 d4 c8 o4 a8 | o4 a2. r4 | o4 g4 e8 g8 o5 c4 o4 b-8 g8 | o4 g2. r4 |
+sid3: o4 f4 d8 f8 b-4 a8 g8 | o4 f2 d4 f4 | o4 e4 c+8 e8 a4 g8 e8 | o4 e2. r4 |
