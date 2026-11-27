@@ -33,4 +33,8 @@ export const LINES = {
   combo: { top: 'COMBO', bottom: 'X2', dur: 1.2, style: 'flash', pri: 1, say: 'Combo!' },
   skill: { top: 'SKILL SHOT', bottom: '250,000', pic: 'wanderer', dur: 2, style: 'flash', pri: 3, say: 'A true aim.' },
   gameover: { top: 'GAME OVER', bottom: '0', pic: 'plates', dur: 4, style: 'flash', pri: 3, say: 'The record is sealed.' },
+  shootAgain: { top: 'SHOOT AGAIN', dur: 2, style: 'flash', pri: 3, say: 'Walk on, wanderer. Shoot again.' },
+  bountiful: { top: 'LAND BOUNTIFUL', bottom: 'ALL SHOTS LIT', pic: 'three', dur: 3.4, style: 'flash', pri: 3, say: 'Three journeys walked. Welcome to the land Bountiful.' },
+  bountifulHit: { top: 'BOUNTIFUL', bottom: '0', pic: 'tree', dur: 1.4, pri: 1 },
+  bountifulTotal: { top: 'BOUNTIFUL TOTAL', bottom: '0', pic: 'three', dur: 2.6, style: 'flash', pri: 3, say: 'The harvest is gathered.' },
 };

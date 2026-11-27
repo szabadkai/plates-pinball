@@ -27,6 +27,13 @@ const voice = new Voice(sfx);
 const music = new Music(sfx);
 voice.onSpeak = (secs) => music.duck(secs);
 const game = new Game(phys, { dmd, sfx, voice });
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem('tw.' + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('tw.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+};
+game.highs = store.get('highs', []);
+game.onHighs = (h) => store.set('highs', h);
+const touch = matchMedia('(hover: none)').matches;
 loadPictures().then((pics) => (dmd.pics = pics));
 const table = new TableScene(renderer);
 const post = makePost();
@@ -80,6 +87,7 @@ function fitCamera(aspect, ih) {
   camera.updateMatrixWorld();
   cam.base.copy(camera.position);
   cam.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+  cam.right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
   cam.perPx = (2 * hi * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / ih;
   // Pan limits: apron at the bottom edge, the tree top at the top edge.
   const solve = (p, ndcY) => {
@@ -120,6 +128,12 @@ function updateCamera(dt) {
   want = laneBall ? cam.uLane : Math.max(cam.uMin, Math.min(cam.uMax, want));
   cam.u += (want - cam.u) * (1 - Math.exp(-dt * 7));
   placeCam(Math.round(cam.u / cam.perPx) * cam.perPx);
+  // Shake in whole pixels so the pixel art stays crisp.
+  if (game.shake > 0.5) {
+    const k = () => Math.round((Math.random() * 2 - 1) * game.shake);
+    camera.position.addScaledVector(cam.right, k() * cam.perPx).addScaledVector(cam.up, k() * cam.perPx);
+    camera.updateMatrixWorld();
+  }
 }
 
 function resize() {
@@ -156,9 +170,15 @@ resize();
 
 // Input.
 let overAt = 0;
+let paused = false;
 function startOrPlunge(down) {
+  if (game.state === 'initials') { if (down) game.initialsInput('R'); return; }
   if (game.state !== 'play') {
-    if (down && performance.now() - overAt > 1200) game.start();
+    if (down && performance.now() - overAt > 1200) {
+      game.hints = store.get('taught', false) ? null : { touch };
+      store.set('taught', true);
+      game.start();
+    }
     return;
   }
   phys.setPlunger(down);
@@ -167,9 +187,31 @@ const keys = {
   ShiftLeft: 'L', KeyZ: 'L', ArrowLeft: 'L',
   ShiftRight: 'R', Slash: 'R', ArrowRight: 'R',
 };
+// Leaving the tab pauses the game and the audio; the next tap or key resumes.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    if (game.state === 'play') {
+      paused = dmd.paused = true;
+      for (const s of ['L', 'R']) phys.setFlipper(s, false);
+      phys.setPlunger(false);
+    }
+    sfx.ctx?.suspend();
+  } else if (!paused) sfx.ctx?.resume().catch(() => {});
+});
+function unpause() {
+  if (!paused) return false;
+  paused = dmd.paused = false;
+  return true;
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (keys[e.code]) { if (game.state === 'play') phys.setFlipper(keys[e.code], true); e.preventDefault(); }
+  if (unpause()) { e.preventDefault(); return; }
+  if (keys[e.code]) {
+    if (game.state === 'play') phys.setFlipper(keys[e.code], true);
+    else if (game.state === 'initials') game.initialsInput(keys[e.code]);
+    e.preventDefault();
+  }
   else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowDown') { startOrPlunge(true); e.preventDefault(); }
   else if (e.code === 'KeyP') setPalette((paletteIx + 1) % PALETTES.length);
   else if (e.code === 'KeyG') post.mat.uniforms.raw.value ^= 1;
@@ -188,8 +230,10 @@ function sideHeld(side) {
 }
 window.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
-  if (game.state !== 'play') { startOrPlunge(true); return; }
+  if (unpause()) return;
   const side = e.clientX < window.innerWidth / 2 ? 'L' : 'R';
+  if (game.state === 'initials') { game.initialsInput(side); return; }
+  if (game.state !== 'play') { startOrPlunge(true); return; }
   pointers.set(e.pointerId, side);
   phys.setFlipper(side, true);
   if (side === 'R' && phys.balls.some((b) => phys.ballInLane(b))) phys.setPlunger(true);
@@ -207,6 +251,7 @@ window.addEventListener('pointerup', release);
 // Audio may only start inside a user gesture, and a touch's pointerdown isn't one
 // (its end is), so unlock only from these.
 for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) window.addEventListener(t, () => { sfx.unlock(); voice.load(); }, { capture: true });
+window.addEventListener('touchend', () => (sfx.haptics = 'vibrate' in navigator), { capture: true, once: true });
 window.addEventListener('pointercancel', release);
 document.getElementById('palette').addEventListener('click', () => setPalette((paletteIx + 1) % PALETTES.length));
 
@@ -216,9 +261,11 @@ let prevState = game.state;
 function frame(now) {
   const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
-  if (game.state === 'play') phys.step(dt);
-  game.update(dt);
-  if (prevState === 'play' && game.state === 'over') overAt = now;
+  if (!paused) {
+    if (game.state === 'play') phys.step(dt);
+    game.update(dt);
+  }
+  if (prevState !== 'over' && game.state === 'over') overAt = now;
   prevState = game.state;
   table.update(dt, phys, game);
   if (sfx.ctx) music.play(game.state === 'play' ? (game.multiball ? 'multiball' : 'table') : 'attract');

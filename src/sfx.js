@@ -1,5 +1,9 @@
-// Placeholder synth effects (WebAudio). To be replaced by chip.js tunes and
-// ElevenLabs callouts.
+// Sound effects: chip.js renders of src/sfx-bank.js, with simple WebAudio tones
+// as a stand-in until the renders arrive. Also buzzes phones that can vibrate.
+import { SFX } from './sfx-bank.js';
+
+const BUZZ = { flip: 8, bumper: 14, sling: 10, drop: 12, scoop: 25, launch: 20, drain: 90, jackpot: [30, 40, 30], multiball: [40, 50, 40, 50, 80], crossing: [60, 40, 60], nephite: [20, 30, 20] };
+
 // Before iOS 16.4 (no navigator.audioSession), a playing <audio> element is what
 // moves the page into the playback session that ignores the ringer switch.
 function silentLoop() {
@@ -18,6 +22,23 @@ function silentLoop() {
 export class Sfx {
   constructor() {
     this.ctx = null;
+    this.rendered = new Map();
+    this.bufs = new Map();
+    try {
+      const w = new Worker(new URL('./music-worker.js', import.meta.url), { type: 'module' });
+      w.onmessage = ({ data }) => data.samples && this.rendered.set(data.name, data);
+      for (const [name, { mml }] of Object.entries(SFX)) w.postMessage({ name, text: mml });
+    } catch { /* tones only */ }
+  }
+
+  buffer(name) {
+    if (this.bufs.has(name)) return this.bufs.get(name);
+    const d = this.rendered.get(name);
+    if (!d) return null;
+    const b = this.ctx.createBuffer(1, d.samples.length, d.rate);
+    b.copyToChannel(d.samples, 0);
+    this.bufs.set(name, b);
+    return b;
   }
 
   // Call from every user gesture. iOS Safari only starts audio inside a gesture,
@@ -78,6 +99,16 @@ export class Sfx {
 
   play(name) {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    if (this.haptics && BUZZ[name]) navigator.vibrate?.(BUZZ[name]);
+    const buf = this.buffer(name);
+    if (buf) {
+      const src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      src.buffer = buf;
+      g.gain.value = SFX[name].gain * 1.6;
+      src.connect(g).connect(this.master);
+      src.start();
+      return;
+    }
     switch (name) {
       case 'flip': this.noise(0.04, 0.25, 2000); break;
       case 'bumper': this.tone(880, 220, 0.12, 'square', 0.25); break;

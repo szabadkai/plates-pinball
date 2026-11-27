@@ -1,4 +1,5 @@
-// Rules: scoring, the wandering Nephites, barge stones, multiball.
+// Rules: scoring, the wandering Nephites, barge stones, multiball, journeys and
+// the Land Bountiful wizard mode.
 import * as T from './table.js';
 import { LINES } from './lines.js';
 
@@ -13,8 +14,11 @@ export class Game {
     this.rng = rng;
     this.state = 'attract';
     this.score = 0;
-    this.high = 0;
-    this.flash = { bumper: [0, 0, 0], sling: { L: 0, R: 0 }, scoop: 0, stones: 0, station: [0, 0, 0], ramp: { rod: 0, building: 0 } };
+    this.highs = []; // [{ name, score }], best first; main.js loads and saves them
+    this.hints = null; // { touch } on a player's first game: control hints on the display
+    this.show = 0; // light show timer for the renderer
+    this.shake = 0; // screen shake strength, decays
+    this.flash = { bumper: [0, 0, 0], sling: { L: 0, R: 0 }, scoop: 0, stones: 0, station: [0, 0, 0], ramp: { rod: 0, building: 0 }, flip: { L: 0, R: 0 } };
     this.resetGameState();
   }
 
@@ -41,6 +45,21 @@ export class Game {
     this.litShots = new Set();
     this.combo = { n: 0, t: -10 };
     this.skillUntil = 0;
+    this.journeysDone = new Set();
+    this.extraBalls = 0;
+    this.extraGiven = false;
+    this.hintStage = 0;
+    this.launched = false;
+  }
+
+  get high() {
+    return this.highs[0]?.score ?? 0;
+  }
+
+  // A few seconds of every insert chasing, plus screen shake, for the big moments.
+  celebrate(secs, shake = 3) {
+    this.show = Math.max(this.show, secs);
+    this.shake = Math.max(this.shake, shake);
   }
 
   start() {
@@ -85,6 +104,12 @@ export class Game {
       this.sfx.play('crossing');
       this.stones.fill(false);
       this.flash.stones = 2.5;
+      this.celebrate(2.5);
+      if (!this.extraGiven) {
+        this.extraGiven = true;
+        this.extraBalls++;
+        this.dmd.queue?.push({ top: 'THE CROSSING', bottom: 'EXTRA BALL', dur: 2.2, style: 'flash', pic: 'barge' });
+      }
     } else {
       this.sfx.play('stone');
     }
@@ -93,18 +118,29 @@ export class Game {
   update(dt) {
     const ph = this.phys;
     for (const k of ['bumper', 'station']) this.flash[k] = this.flash[k].map((t) => Math.max(0, t - dt));
-    for (const k of ['L', 'R']) this.flash.sling[k] = Math.max(0, this.flash.sling[k] - dt);
+    for (const k of ['L', 'R']) {
+      this.flash.sling[k] = Math.max(0, this.flash.sling[k] - dt);
+      this.flash.flip[k] = Math.max(0, this.flash.flip[k] - dt);
+    }
     for (const k of ['rod', 'building']) this.flash.ramp[k] = Math.max(0, this.flash.ramp[k] - dt);
     this.flash.scoop = Math.max(0, this.flash.scoop - dt);
     this.flash.stones = Math.max(0, this.flash.stones - dt);
     this.stationGone = this.stationGone.map((t) => Math.max(0, t - dt));
+    this.show = Math.max(0, this.show - dt);
+    this.shake = Math.max(0, this.shake - dt * 12);
 
     const events = ph.events;
     ph.events = [];
     for (const e of events) this.onEvent(e);
 
+    if (this.state === 'initials') {
+      this.initials.t -= dt;
+      if (this.initials.t <= 0) this.finishInitials();
+      return;
+    }
     if (this.state !== 'play') return;
     this.time += dt;
+    this.updateHints();
     if (this.mode) {
       this.mode.t -= dt;
       if (this.mode.t <= 0) this.endMode(true);
@@ -146,11 +182,12 @@ export class Game {
   onEvent(e) {
     if (this.state !== 'play') return;
     switch (e.type) {
-      case 'flip': this.sfx.play('flip'); break;
+      case 'flip': this.flash.flip[e.side] = 0.08; this.sfx.play('flip'); break;
       case 'bumper':
         this.add(1000);
         if (this.mode?.id === 'storm') this.modeScore(25000);
         this.flash.bumper[e.id] = 0.18;
+        this.shake = Math.max(this.shake, 1);
         this.sfx.play('bumper');
         break;
       case 'sling':
@@ -191,6 +228,7 @@ export class Game {
           this.add(250000);
           this.say('jackpot');
           this.sfx.play('jackpot');
+          this.celebrate(1.2, 2);
         } else {
           this.add(20000);
           this.say(e.id === 'rod' ? 'rod' : 'building');
@@ -210,6 +248,7 @@ export class Game {
       case 'scoop': this.onScoop(e.ball); break;
       case 'eject': this.sfx.play('eject'); break;
       case 'launch':
+        this.launched = true;
         this.sfx.play('launch');
         if (this.saveArmed) { this.saveTimer = 10; this.saveArmed = false; }
         if (this.skillArmed) { this.skillUntil = this.time + 4.5; this.skillArmed = false; }
@@ -240,6 +279,8 @@ export class Game {
       this.found = 0;
       this.add(500000);
       this.say('superjackpot');
+      this.sfx.play('jackpot');
+      this.celebrate(2.5);
     } else if (this.found >= 3) {
       this.found = 0;
       this.startMultiball();
@@ -254,6 +295,7 @@ export class Game {
     this.multiball = true;
     this.say('multiball');
     this.sfx.play('multiball');
+    this.celebrate(3);
     this.saveTimer = Math.max(this.saveTimer, 12);
     for (const d of [0.6, 1.6]) {
       const b = this.phys.addBall(T.scoop.c[0], T.scoop.c[1]);
@@ -270,12 +312,19 @@ export class Game {
     this.add(250000);
     this.say('skill');
     this.sfx.play('jackpot');
+    this.celebrate(1.2, 2);
     return true;
   }
 
   // A major shot: combos, and whatever the running journey wants. Returns true
   // when the journey used it (so the plain shot callout is skipped).
   shot(name) {
+    if (this.mode?.id === 'bountiful' && this.litShots.has(name)) {
+      this.say('bountifulHit', this.bountifulShot(name).toLocaleString('en-US'));
+      this.sfx.play('jackpot');
+      this.celebrate(0.8, 2);
+      return true;
+    }
     if (['rod', 'building', 'orbit'].includes(name)) {
       const chained = this.time - this.combo.t < 3.5;
       this.combo = { n: chained ? this.combo.n + 1 : 0, t: this.time };
@@ -317,8 +366,19 @@ export class Game {
     this.litShots = new Set([shots[Math.floor(this.rng() * shots.length)]]);
   }
 
+  // Land Bountiful: every major shot lit, each one worth more than the last,
+  // until all of them are collected and they relight.
+  bountifulShot(name) {
+    const m = this.mode;
+    m.hits++;
+    this.litShots.delete(name);
+    if (!this.litShots.size) this.litShots = new Set(BOUNTIFUL_SHOTS);
+    return this.modeScore(150000 * m.hits);
+  }
+
   startMode() {
-    const ids = ['liahona', 'rod', 'storm'];
+    if (this.journeysDone.size >= 3) return this.startBountiful();
+    const ids = ['liahona', 'rod', 'storm'].filter((j) => !this.journeysDone.has(j));
     const id = ids[this.modeIndex++ % ids.length];
     const line = id === 'rod' ? 'rodMode' : id;
     this.mode = { id, name: LINES[line].top, t: id === 'storm' ? 25 : 30, total: 0, hits: 0, streak: 0 };
@@ -328,8 +388,22 @@ export class Game {
     this.say(line);
   }
 
+  startBountiful() {
+    this.mode = { id: 'bountiful', name: 'BOUNTIFUL', t: 45, total: 0, hits: 0, streak: 0 };
+    this.modeReady = false;
+    this.litShots = new Set(BOUNTIFUL_SHOTS);
+    this.say('bountiful');
+    this.sfx.play('multiball');
+    this.celebrate(4, 4);
+    this.saveTimer = Math.max(this.saveTimer, 15);
+    this.multiball = true;
+    for (const d of [0.8, 1.8]) this.phys.hold(this.phys.addBall(T.scoop.c[0], T.scoop.c[1]), d);
+  }
+
   endMode(announce) {
-    if (announce) this.say('modeTotal', this.mode.total.toLocaleString('en-US'));
+    if (this.mode.id === 'bountiful') this.journeysDone.clear();
+    else this.journeysDone.add(this.mode.id);
+    if (announce) this.say(this.mode.id === 'bountiful' ? 'bountifulTotal' : 'modeTotal', this.mode.total.toLocaleString('en-US'));
     this.mode = null;
     this.litShots = new Set();
   }
@@ -367,11 +441,13 @@ export class Game {
     if (this.laneQueue > 0) return;
     if (left === 1) {
       if (this.multiball) { this.multiball = false; this.say('mbover'); }
+      if (this.mode?.id === 'bountiful') this.endMode(true);
       return;
     }
     this.multiball = false;
     if (this.mode) this.endMode(false);
     this.sfx.play('drain');
+    this.shake = Math.max(this.shake, 2);
     const bonus = this.stones.filter(Boolean).length * 10000 + this.found * 15000;
     this.add(bonus);
     this.say('bonus', bonus.toLocaleString('en-US'));
@@ -379,15 +455,61 @@ export class Game {
   }
 
   endBall() {
+    if (this.extraBalls > 0) {
+      this.extraBalls--;
+      this.say('shootAgain');
+      this.serveDelay = 0.6;
+      return;
+    }
     if (this.ball >= 3) {
-      this.state = 'over';
-      this.high = Math.max(this.high, this.score);
       this.say('gameover', this.score.toLocaleString('en-US'));
       this.sfx.play('over');
+      if (this.score > 0 && (this.highs.length < HIGHS || this.score > this.highs[HIGHS - 1].score)) {
+        this.state = 'initials';
+        this.initials = { letters: [0], t: 40 };
+      } else this.state = 'over';
       return;
     }
     this.ball++;
     this.say(this.ball === 2 ? 'ball2' : 'ball3');
     this.serveDelay = 0.6;
   }
+
+  // High score entry: left flipper steps the letter, right accepts it.
+  initialsInput(side) {
+    const e = this.initials;
+    e.t = Math.max(e.t, 15);
+    if (side === 'L') { e.letters[e.letters.length - 1] = (e.letters.at(-1) + 1) % LETTERS.length; this.sfx.play('letter'); return; }
+    this.sfx.play('lane');
+    if (e.letters.length < 3) e.letters.push(e.letters.at(-1));
+    else this.finishInitials();
+  }
+
+  finishInitials() {
+    const name = this.initials.letters.map((i) => LETTERS[i]).join('').trim() || '???';
+    this.highs.push({ name, score: this.score });
+    this.highs.sort((a, b) => b.score - a.score);
+    this.highs.length = Math.min(this.highs.length, HIGHS);
+    this.state = 'over';
+    this.onHighs?.(this.highs);
+  }
+
+  // First game only: teach the plunger, then the flippers.
+  updateHints() {
+    const h = this.hints;
+    if (!h || this.hintStage >= 2) return;
+    const lane = this.phys.balls.some((b) => this.phys.ballInLane(b));
+    if (this.hintStage === 0 && lane && !this.launched && this.time > 3.6) {
+      this.hintStage = 1;
+      this.dmd.message(h.touch ? 'HOLD RIGHT SIDE' : 'HOLD SPACE', 'LET GO TO LAUNCH', 5);
+    } else if (this.hintStage <= 1 && this.launched && this.time > 4) {
+      this.hintStage = 2;
+      this.hintAt = this.time;
+      this.dmd.message(h.touch ? 'TAP LEFT OR RIGHT' : 'SHIFT OR ARROWS', 'TO FLIP', 3.5);
+    }
+  }
 }
+
+const HIGHS = 5;
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ ';
+const BOUNTIFUL_SHOTS = ['rod', 'building', 'orbit', 'station0', 'station1', 'station2'];

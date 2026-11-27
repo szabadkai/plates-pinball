@@ -97,6 +97,21 @@ export class TableScene {
     });
   }
 
+  // Trail dots behind a fast ball: k = 0 nearest (brightest, biggest).
+  trailCanvas(k) {
+    const key = 'trail' + k;
+    if (!this.ballCache.has(key)) {
+      const n = [4, 3, 3, 2][k], tone = this.ramp[[4, 3, 3, 2][k]];
+      const c = document.createElement('canvas');
+      c.width = c.height = n;
+      const g = c.getContext('2d');
+      g.fillStyle = tone;
+      if (n >= 4) { g.fillRect(1, 0, n - 2, n); g.fillRect(0, 1, n, n - 2); } else g.fillRect(0, 0, n, n);
+      this.ballCache.set(key, c);
+    }
+    return this.ballCache.get(key);
+  }
+
   ballCanvas(perPx) {
     const n = Math.max(6, Math.round((2 * T.BALL_R * S) / perPx));
     if (!this.ballCache.has(n)) this.ballCache.set(n, drawBall(n, this.ramp));
@@ -358,7 +373,10 @@ export class TableScene {
       }
       const g = new THREE.ExtrudeGeometry(shape, { depth: 18, bevelEnabled: true, bevelSize: 1.5, bevelThickness: 1.5, bevelSegments: 1 });
       g.rotateX(-Math.PI / 2);
-      const m = shadowed(new THREE.Mesh(g, this.mats.plastic));
+      const mat = this.mats.plastic.clone();
+      mat.emissive = new THREE.Color(0xffe2b0);
+      mat.emissiveIntensity = 0;
+      const m = shadowed(new THREE.Mesh(g, mat));
       const pivot = new THREE.Group();
       pivot.position.copy(P(f.p[0], f.p[1], 1));
       pivot.add(m);
@@ -366,6 +384,8 @@ export class TableScene {
       cap.position.y = 21;
       pivot.add(cap);
       this.add(pivot);
+      pivot.mat = mat;
+      pivot.side = f.side;
       return pivot;
     });
   }
@@ -560,19 +580,38 @@ export class TableScene {
       this.ballMeshes.push(m);
       const sp = this.sprites.add(drawBall(8, this.ramp), 'centre');
       sp.sizer = (perPx) => this.ballCanvas(perPx);
+      sp.trail = [0, 1, 2, 3].map((k) => {
+        const tr = this.sprites.add(this.trailCanvas(k), 'centre');
+        tr.sizer = () => this.trailCanvas(k);
+        return tr;
+      });
+      sp.hist = [];
       this.ballSprites.push(sp);
     }
     this.ballMeshes.forEach((m, i) => {
       const b = phys.balls[i];
       const sp = this.ballSprites[i];
       m.visible = sp.mesh.visible = !!b;
-      if (!b) return;
+      if (!b) { sp.trail.forEach((tr) => (tr.mesh.visible = false)); sp.hist.length = 0; return; }
       const sink = b.held ? -8 : 0;
       m.position.copy(P(b.x, b.y, (b.z || 0) + T.BALL_R + sink));
       sp.pos.copy(m.position).multiplyScalar(S);
+      // Comet trail: where the ball was 2, 4, 6 and 8 frames ago, only when it's fast.
+      sp.hist.unshift(sp.pos.clone());
+      sp.hist.length = Math.min(sp.hist.length, 9);
+      const fast = !b.held && Math.hypot(b.vx, b.vy) > 1400;
+      sp.trail.forEach((tr, k) => {
+        const h = sp.hist[(k + 1) * 2];
+        tr.mesh.visible = fast && !!h;
+        if (h) tr.pos.copy(h);
+      });
     });
 
-    phys.flippers.forEach((pf, i) => (this.flippers[i].rotation.y = pf.angle));
+    phys.flippers.forEach((pf, i) => {
+      const fl = this.flippers[i];
+      fl.rotation.y = pf.angle;
+      fl.mat.emissiveIntensity = (f.flip?.[fl.side] ?? 0) > 0 ? 0.9 : 0;
+    });
     const pull = phys.plungerCharge * 28;
     this.plunger.g.position.copy(P(T.plunger.x, phys.plungerSeg.a[1] - 3, 13));
     this.plunger.spring.scale.z = 1 - pull / 70;
@@ -632,5 +671,23 @@ export class TableScene {
       b.g.position.y = 18 + Math.sin(t * 1.3 + i) * 1.5;
     });
     this.lanternLights.forEach((l, i) => (l.intensity = 1.3 + Math.sin(t * 9 + i * 3) * 0.08));
+
+    // Light show for the big moments: a bright band sweeps up the playfield
+    // through every insert, with the bumpers and barges strobing.
+    if (game.show > 0) {
+      this.showInserts ??= Object.values(this.inserts).flat();
+      const band = ((t * 1400) % 1500) - 200;
+      for (const m of this.showInserts) {
+        const d = Math.abs(this.tableY(m) - band);
+        m.material.emissiveIntensity = d < 90 ? 4 : m.material.emissiveIntensity * 0.3;
+      }
+      const strobe = blink(24);
+      this.bumpers.forEach((b) => (b.mat.emissiveIntensity = 0.5 + strobe * 4));
+      this.barges.forEach((b) => (b.mat.emissiveIntensity = strobe ? 4 : 0.3));
+    }
+  }
+
+  tableY(m) {
+    return m.userData.ty ??= -m.position.z;
   }
 }

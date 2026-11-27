@@ -37,8 +37,11 @@ The table's story comes from the Three Nephites and the Book of Mormon: the iron
 | **Tree of life scoop** | Taste the fruit, and start a journey once the tree is lit. |
 | **The wanderers** | Three Nephites wander between stations. Find all three for **Translated Multiball**. |
 | **Kickback** | The left outlane gives you one rescue, relit by the left barge bank. |
+| **Extra ball** | Your first Crossing of the game earns another ball. |
 
-**Journeys** (timed modes from the tree): *Iron Rod*, *Liahona* (follow the pointer) and *Jaredite Storm* (hit everything). There's also a skill shot, combos, jackpots and a super jackpot.
+**Journeys** (timed modes from the tree): *Iron Rod*, *Liahona* (follow the pointer) and *Jaredite Storm* (hit everything). Walk all three and the tree opens **Land Bountiful**, the wizard mode: three balls, every shot lit, each one worth more than the last. There's also a skill shot, combos, jackpots and a super jackpot.
+
+The display's corner cycles through what's left to do: stones, wanderers found and journeys walked. The top five scores are saved on your device with initials, which you enter with the flippers (left steps the letter, right accepts it). Leave the tab and the game pauses.
 
 ## Controls
 
