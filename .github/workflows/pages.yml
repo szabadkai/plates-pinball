@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
-      - run: mkdir _site && cp -r index.html src assets sprites concepts node_modules _site/ && touch _site/.nojekyll
+      - run: mkdir _site && cp -r index.html icon-32.png icon-180.png src assets sprites concepts node_modules _site/ && touch _site/.nojekyll
       # Version every module URL so phones don't keep running cached old code.
       - run: sed -i -E "s#'(\./[A-Za-z0-9_-]+\.m?js)'#'\1?v=${GITHUB_SHA::8}'#g; s#\"(\./src/main\.js)\"#\"\1?v=${GITHUB_SHA::8}\"#" _site/src/*.js _site/index.html
       - uses: actions/configure-pages@v5
