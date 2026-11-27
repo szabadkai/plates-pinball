@@ -208,6 +208,8 @@ const release = (e) => {
   }
 };
 window.addEventListener('pointerup', release);
+// A touch's pointerdown doesn't count as a user gesture for audio; its end does.
+for (const t of ['pointerup', 'touchend', 'click']) window.addEventListener(t, () => { sfx.unlock(); voice.load(); }, { capture: true });
 window.addEventListener('pointercancel', release);
 document.getElementById('palette').addEventListener('click', () => setPalette((paletteIx + 1) % PALETTES.length));
 

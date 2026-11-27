@@ -1,18 +1,46 @@
 // Placeholder synth effects (WebAudio). To be replaced by chip.js tunes and
 // ElevenLabs callouts.
+// Before iOS 16.4 (no navigator.audioSession), a playing <audio> element is what
+// moves the page into the playback session that ignores the ringer switch.
+function playSilentLoop() {
+  const n = 4410, b = new DataView(new ArrayBuffer(44 + n * 2));
+  const str = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 44100, true); b.setUint32(28, 88200, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true);
+  str(36, 'data'); b.setUint32(40, n * 2, true);
+  const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
+  a.loop = true;
+  a.setAttribute('playsinline', '');
+  a.play().catch(() => {});
+}
+
 export class Sfx {
   constructor() {
     this.ctx = null;
   }
 
+  // Call from every user gesture. iOS Safari only starts audio inside a gesture,
+  // goes 'interrupted' after a call or app switch, and mutes Web Audio with the
+  // ringer switch unless the session is 'playback'.
   unlock() {
     if (!this.ctx) {
-      this.ctx = new AudioContext();
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      else playSilentLoop();
+      const AC = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.35;
       this.master.connect(this.ctx.destination);
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') {
+      this.ctx.resume().catch(() => {});
+      // Older iOS also needs a sound started inside the gesture.
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate);
+      s.connect(this.ctx.destination);
+      s.start();
+    }
   }
 
   tone(f0, f1, dur, type = 'square', vol = 0.3, delay = 0) {
