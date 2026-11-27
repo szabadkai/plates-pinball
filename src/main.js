@@ -157,8 +157,6 @@ resize();
 // Input.
 let overAt = 0;
 function startOrPlunge(down) {
-  sfx.unlock();
-  voice.load();
   if (game.state !== 'play') {
     if (down && performance.now() - overAt > 1200) game.start();
     return;
@@ -171,7 +169,7 @@ const keys = {
 };
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (keys[e.code]) { sfx.unlock(); voice.load(); if (game.state === 'play') phys.setFlipper(keys[e.code], true); e.preventDefault(); }
+  if (keys[e.code]) { if (game.state === 'play') phys.setFlipper(keys[e.code], true); e.preventDefault(); }
   else if (e.code === 'Space' || e.code === 'Enter' || e.code === 'ArrowDown') { startOrPlunge(true); e.preventDefault(); }
   else if (e.code === 'KeyP') setPalette((paletteIx + 1) % PALETTES.length);
   else if (e.code === 'KeyG') post.mat.uniforms.raw.value ^= 1;
@@ -190,8 +188,6 @@ function sideHeld(side) {
 }
 window.addEventListener('pointerdown', (e) => {
   if (e.target.closest('button')) return;
-  sfx.unlock();
-  voice.load();
   if (game.state !== 'play') { startOrPlunge(true); return; }
   const side = e.clientX < window.innerWidth / 2 ? 'L' : 'R';
   pointers.set(e.pointerId, side);
@@ -208,8 +204,9 @@ const release = (e) => {
   }
 };
 window.addEventListener('pointerup', release);
-// A touch's pointerdown doesn't count as a user gesture for audio; its end does.
-for (const t of ['pointerup', 'touchend', 'click']) window.addEventListener(t, () => { sfx.unlock(); voice.load(); }, { capture: true });
+// Audio may only start inside a user gesture, and a touch's pointerdown isn't one
+// (its end is), so unlock only from these.
+for (const t of ['touchend', 'pointerup', 'mousedown', 'click', 'keydown']) window.addEventListener(t, () => { sfx.unlock(); voice.load(); }, { capture: true });
 window.addEventListener('pointercancel', release);
 document.getElementById('palette').addEventListener('click', () => setPalette((paletteIx + 1) % PALETTES.length));
 

@@ -2,7 +2,7 @@
 // ElevenLabs callouts.
 // Before iOS 16.4 (no navigator.audioSession), a playing <audio> element is what
 // moves the page into the playback session that ignores the ringer switch.
-function playSilentLoop() {
+function silentLoop() {
   const n = 4410, b = new DataView(new ArrayBuffer(44 + n * 2));
   const str = (o, s) => [...s].forEach((c, i) => b.setUint8(o + i, c.charCodeAt(0)));
   str(0, 'RIFF'); b.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt ');
@@ -12,7 +12,7 @@ function playSilentLoop() {
   const a = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
   a.loop = true;
   a.setAttribute('playsinline', '');
-  a.play().catch(() => {});
+  return a;
 }
 
 export class Sfx {
@@ -26,13 +26,14 @@ export class Sfx {
   unlock() {
     if (!this.ctx) {
       if (navigator.audioSession) navigator.audioSession.type = 'playback';
-      else playSilentLoop();
+      else this.silent = silentLoop();
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = 0.35;
       this.master.connect(this.ctx.destination);
     }
+    if (this.silent?.paused) this.silent.play().catch(() => {});
     if (this.ctx.state !== 'running') {
       this.ctx.resume().catch(() => {});
       // Older iOS also needs a sound started inside the gesture.
