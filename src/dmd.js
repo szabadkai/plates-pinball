@@ -24,7 +24,7 @@ const GLYPHS = {
   '?': '.###.|#...#|....#|...#.|..#..|.....|..#..', '/': '....#|....#|...#.|..#..|.#...|#....|#....',
   ' ': '.....|.....|.....|.....|.....|.....|.....',
 };
-const FONT = {};
+export const FONT = {};
 for (const [k, v] of Object.entries(GLYPHS)) FONT[k] = v.split('|');
 
 export class DMD {

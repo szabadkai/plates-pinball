@@ -9,6 +9,7 @@ import { Sfx } from './sfx.js';
 import { Voice } from './voice.js';
 import { Music } from './music.js';
 import { loadPictures } from './dmdart.js';
+import { Plates } from './plates.js';
 
 const app = document.getElementById('app');
 const canvas = document.getElementById('view');
@@ -36,6 +37,15 @@ game.onHighs = (h) => store.set('highs', h);
 const touch = matchMedia('(hover: none)').matches;
 loadPictures().then((pics) => (dmd.pics = pics));
 const table = new TableScene(renderer);
+// Progress plates fill the side margins when the window is wide enough; on phones
+// (portrait) there is no margin and they stay hidden.
+const plates = new Plates(document.getElementById('plateL'), document.getElementById('plateR'));
+let platesOn = false;
+{
+  const fig = table.figImg;
+  const set = () => fig.naturalWidth && plates.setWanderer(fig);
+  if (fig.complete) set(); else fig.addEventListener('load', set);
+}
 const post = makePost();
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 60);
 const normalMat = new THREE.MeshNormalMaterial();
@@ -47,6 +57,7 @@ function setPalette(i) {
   const p = PALETTES[i];
   post.setPalette(p);
   table.setRamp(p.ramp);
+  plates.setRamp(p.ramp);
   dmd.setColor(p.light);
   document.documentElement.style.setProperty('--ink', p.light);
   document.documentElement.style.setProperty('--ground', p.dark);
@@ -162,6 +173,21 @@ function resize() {
   rtNormal = new THREE.WebGLRenderTarget(iw, ih, opts);
   post.mat.uniforms.res.value.set(iw, ih);
   fitCamera(iw / ih, ih);
+  // Plates: as tall as the window allows in whole device pixels per plate pixel,
+  // centred in each margin, never over the game.
+  const side = (vw - cw) / 2;
+  let s = Math.floor((vh * dpr) / 384) / dpr;
+  if (s * 96 > side - 8) s = Math.floor(((side - 8) * dpr) / 96) / dpr;
+  platesOn = s * dpr >= 1 && s * 96 >= 72;
+  for (const [i, c] of [document.getElementById('plateL'), document.getElementById('plateR')].entries()) {
+    c.style.display = platesOn ? 'block' : 'none';
+    if (!platesOn) continue;
+    c.style.width = 96 * s + 'px';
+    c.style.height = 384 * s + 'px';
+    c.style.top = Math.round((vh - 384 * s) / 2) + 'px';
+    const x = (side - 96 * s) / 2;
+    c.style.left = Math.round(i === 0 ? x : vw - side + x) + 'px';
+  }
   post.mat.uniforms.near.value = camera.near;
   post.mat.uniforms.far.value = camera.far;
 }
@@ -284,6 +310,7 @@ function frame(now) {
   if (sfx.ctx) music.play(game.state === 'play' ? (game.multiball ? 'multiball' : 'table') : 'attract');
   updateCamera(dt);
   dmd.update(dt, game);
+  if (platesOn) plates.update(dt, game, dmd.pics);
   renderFrame();
   requestAnimationFrame(frame);
 }
