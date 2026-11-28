@@ -1,0 +1,6 @@
+baking…
+strip 400x585, 264.0 px playfield, 0.526 px/mm, camera distance 21.99
+base views rendered in 408 ms
+pan rows: top 4, bottom 294, lane 340
+63 channels, 468 eye states, 2039 KB overlays, palette error 0, unknown materials 9a9a9a cfcfcf d0d0d0, 16.2 s
+table.bin: 3500461 bytes

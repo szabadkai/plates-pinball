@@ -2,3 +2,8 @@ node_modules/
 .DS_Store
 brick/build/
 brick/data/audio/
+3ds/build/
+3ds/build3ds/
+3ds/romfs/
+3ds/wanderers3ds.*
+3ds/banner/banner.bnr
