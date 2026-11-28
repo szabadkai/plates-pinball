@@ -29,7 +29,9 @@ wall([[10, 0], [10, 790], ...arch.slice(1, -1), [502, 790], [502, 0]], { tag: 'o
 wall([[458, 0], [458, 790]], { tag: 'lane' });
 
 // Inlane / outlane guides with the slings beside them.
-const guideL = [[50, 324], [50, 185], [138, 140]];
+// The guide runs on into the flipper's base, flush with its top surface, so a
+// ball rolling down the inlane carries onto the flipper instead of resting in a dip.
+const guideL = [[50, 324], [50, 185], [154, 134]];
 // Lane guides above the outlanes: one-way, they turn balls rolling down the side
 // walls toward the inlanes instead of straight into the outlanes.
 wall([[10, 446], [40, 404]], { oneWay: true, tag: 'laneGuide' });
@@ -48,7 +50,8 @@ wall([[458, 790], [502, 812]], { oneWay: true, tag: 'laneGate' });
 wall([[458, 790], [392, 738]]);
 
 // Tree-of-life scoop lane at the top centre.
-wall([[210, 800], [210, 882], [234, 897], [258, 882], [258, 800]]);
+// Roof slopes down to the left, away from the top-lane posts beside it.
+wall([[210, 800], [210, 882], [258, 904], [258, 800]]);
 
 // Ramp bases: the mouth is a sensor line, these walls close the pocket behind it.
 wall([[100, 615], [62, 680]]);
@@ -149,7 +152,12 @@ export const ramps = [
 ];
 
 // Rollover sensors (lines the ball crosses).
+// Top lanes under the arch, right of the scoop: three lanes between four posts.
+export const topLanes = [282, 322, 362];
+for (const x of [262, 302, 342, 382]) wall([[x, 884], [x, 934]], { tag: 'lanePost' });
+
 export const rollovers = [
+  ...topLanes.map((x, i) => ({ id: `lane${i}`, a: [x - 14, 906], b: [x + 14, 906] })),
   { id: 'orbitL', a: [14, 650], b: [58, 650] },
   { id: 'inL', a: [56, 250], b: [90, 250] },
   { id: 'inR', a: mp([56, 250]), b: mp([90, 250]) },
@@ -158,8 +166,8 @@ export const rollovers = [
 ];
 
 export const flippers = [
-  { side: 'L', p: [150, 130], len: 70, r1: 12, r2: 6, rest: -28, up: 30 },
-  { side: 'R', p: [318, 130], len: 70, r1: 12, r2: 6, rest: 180 + 28, up: 180 - 30 },
+  { side: 'L', p: [150, 130], len: 70, r1: 9, r2: 6, rest: -28, up: 30 },
+  { side: 'R', p: [318, 130], len: 70, r1: 9, r2: 6, rest: 180 + 28, up: 180 - 30 },
 ];
 
 export const plunger = { x: 480, restY: 40, laneX: [462, 498] };

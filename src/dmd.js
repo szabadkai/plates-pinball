@@ -73,12 +73,29 @@ export class DMD {
     this.buf[y * 128 + x] = v;
   }
 
-  blit(pic, x0, y0, v = 1) {
+  blit(pic, x0, y0, v = 1, fx = null) {
     for (let y = 0; y < pic.h; y++)
       for (let x = 0; x < pic.w; x++) {
-        const k = pic.px[y * pic.w + x];
+        let k = pic.px[y * pic.w + x];
+        if (fx && k > 0) k = fx(x, y, k);
         if (k > 0) this.set(x0 + x, y0 + y, k * v);
       }
+  }
+
+  // Small per-picture animations so the big moments move.
+  picFx(name, age) {
+    const f = Math.floor(age * 8);
+    if (name === 'three') {
+      // The wanderers appear one after another.
+      const shown = Math.floor((age - 0.15) / 0.35);
+      const each = this.pics.three.w / 3;
+      return (x, y, k) => (Math.floor(x / each) <= shown ? k : 0);
+    }
+    if (name === 'tree') return (x, y, k) => (k === 1 && (x * 7 + y * 3 + f) % 5 === 0 ? 0.65 : k); // fruit twinkles
+    if (name === 'building') return (x, y, k) => (k === 1 && (x * 13 + y * 5 + Math.floor(age * 3)) % 7 === 0 ? 0.35 : k); // windows go dark and light
+    if (name === 'wave') return (x, y, k) => (k >= 0.65 && (x + y + f) % 6 === 0 ? 1 : k); // foam glints
+    if (name === 'wanderer') return (x, y, k) => (k === 1 && f % 4 === 0 ? 0.85 : k); // lantern flicker
+    return null;
   }
 
   // Text centred between x0 and x1, cut to the first n characters (typing).
@@ -101,7 +118,8 @@ export class DMD {
     if (!pic) return false;
     const slide = Math.min(1, m.age / 0.3);
     const px = Math.round(-pic.w + (pic.w + 2) * (1 - (1 - slide) ** 2));
-    this.blit(pic, px, Math.floor((32 - pic.h) / 2));
+    const bob = m.pic === 'wave' ? Math.round(Math.sin(m.age * 5)) : 0;
+    this.blit(pic, px, Math.floor((32 - pic.h) / 2) + bob, 1, this.picFx(m.pic, m.age));
     const x0 = pic.w + 5, room = 128 - x0;
     const n = Math.floor((m.age - 0.25) * 30);
     const top = m.top.toUpperCase(), bottom = (m.bottom || '').toUpperCase();

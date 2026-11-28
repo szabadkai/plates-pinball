@@ -17,7 +17,7 @@ for (let g = 0; g < games; g++) {
   while (game.state === 'play' && t < 240) {
     t += 1 / 120;
     for (const f of ph.flippers) {
-      const near = ph.balls.some((b) => !b.ramp && !b.held && Math.hypot(b.x - (f.p[0] + (f.side === 'L' ? 40 : -40)), b.y - 135) < 55 && b.vy < 300);
+      const near = ph.balls.some((b) => !b.ramp && !b.held && Math.hypot(b.x - (f.p[0] + (f.side === 'L' ? 40 : -40)), b.y - 135) < 55 && b.vy < 300 && Math.hypot(b.vx, b.vy) > 60);
       if (near && held[f.side] <= 0 && rng() < 0.5) held[f.side] = 0.12 + rng() * 0.15;
       held[f.side] -= 1 / 120;
       ph.setFlipper(f.side, held[f.side] > 0);

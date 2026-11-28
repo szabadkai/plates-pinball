@@ -299,7 +299,16 @@ export class TableScene {
       fig.rotation.y = Math.atan2(st.n[0], st.n[1]) + Math.PI;
       this.add(fig);
       const light = this.pointLight(back[0] + st.n[0] * 10, back[1] + st.n[1] * 10, 60, 0, 2.2);
-      return { tgt, fig, light, appear: 0 };
+      // A lantern post beside each station; its lamp burns while a wanderer is there.
+      const side = [-st.n[1] * 16, st.n[0] * 16];
+      const post = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(1.6, 2, 38, 6), this.mats.wood));
+      post.position.copy(P(back[0] + side[0], back[1] + side[1], 19));
+      const arm = shadowed(new THREE.Mesh(new THREE.BoxGeometry(8, 1.6, 1.6), this.mats.wood));
+      arm.position.copy(post.position).add(new THREE.Vector3(3, 18, 0));
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(4, 6, 4), glowMat(0.05, 0xffd9a0));
+      lamp.position.copy(arm.position).add(new THREE.Vector3(4, -4, 0));
+      this.add(post); this.add(arm); this.add(lamp);
+      return { tgt, fig, light, lamp, appear: 0 };
     });
   }
 
@@ -417,40 +426,47 @@ export class TableScene {
     rim.position.copy(P(T.scoop.c[0], T.scoop.c[1], 2));
     this.add(rim);
 
-    // Tree of life beyond the top arch; its canopy spreads over the top lanes.
+    // Tree of life beyond the top arch, after the Iron Rod concept: a pale, faintly
+    // glowing trunk of twisted strands, roots gripping the ground, a wide umbrella
+    // canopy of leaf clumps hung with glowing fruit.
     const tree = new THREE.Group();
     tree.position.copy(P(236, 1075, 0));
-    const bark = std(0xb8b8b8, { roughness: 1, flatShading: true });
-    const trunk = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(9, 20, 110, 7), bark));
-    trunk.position.y = 55;
-    tree.add(trunk);
-    const branches = [[-60, 150, 30], [60, 150, 20], [-30, 175, -10], [40, 180, 10], [0, 160, 45], [-85, 125, 10], [85, 125, 15]];
-    for (const [bx, by, bz] of branches) {
-      const from = new THREE.Vector3(0, 95, 0), to = new THREE.Vector3(bx, by, bz);
-      const len = from.distanceTo(to);
-      const br = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(3, 7, len, 5), bark));
-      br.position.copy(from).add(to).multiplyScalar(0.5);
-      br.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize());
-      tree.add(br);
+    const bark = std(0xd8d8d8, { roughness: 0.9, flatShading: true, emissive: 0xfff4d8, emissiveIntensity: 0.18 });
+    const tube = (pts, r, seg = 24) => shadowed(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z))), seg, r, 5), bark));
+    for (let k = 0; k < 3; k++) {
+      const pts = [];
+      for (let i = 0; i <= 8; i++) {
+        const y = i * 15, a = k * 2.1 + i * 0.55, rr = 7 - i * 0.35 + (i === 0 ? 6 : 0);
+        pts.push([Math.cos(a) * rr, y, Math.sin(a) * rr]);
+      }
+      tree.add(tube(pts, 6 - k * 0.8));
     }
-    const leafGeo = new THREE.IcosahedronGeometry(1, 1);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + 0.3, len = 34 + (k % 3) * 12;
+      tree.add(tube([[0, 12, 0], [Math.cos(a) * len * 0.5, 4, Math.sin(a) * len * 0.5], [Math.cos(a) * len, 0, Math.sin(a) * len]], 3, 10));
+    }
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2, out = 55 + (k % 3) * 20;
+      tree.add(tube([[0, 105, 0], [Math.cos(a) * out * 0.45, 135, Math.sin(a) * out * 0.3], [Math.cos(a) * out, 150 + (k % 2) * 14, Math.sin(a) * out * 0.6]], 2.6, 12));
+    }
+    const leafGeo = new THREE.DodecahedronGeometry(1, 0);
+    const leaves = std(0xc8c8c8, { roughness: 1, flatShading: true, emissive: 0xfff0c0, emissiveIntensity: 0.14 });
     const r = (s) => (Math.sin(s * 91.7) * 0.5 + 0.5);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const rad = 40 + r(i) * 70;
-      const lf = shadowed(new THREE.Mesh(leafGeo, this.mats.foliage));
-      const s = 26 + r(i + 3) * 18;
-      lf.scale.set(s * 1.3, s * 0.8, s);
-      lf.position.set(Math.cos(a) * rad, 150 + r(i + 7) * 45, Math.sin(a) * rad * 0.6 + 10);
+    for (let i = 0; i < 64; i++) {
+      const a = i * 2.399, d = Math.sqrt((i + 0.5) / 64) * 125;
+      const lf = shadowed(new THREE.Mesh(leafGeo, leaves));
+      const sz = 11 + r(i + 3) * 8;
+      lf.scale.set(sz * 1.3, sz * 0.75, sz);
+      lf.rotation.set(r(i) * 3, r(i + 1) * 3, 0);
+      lf.position.set(Math.cos(a) * d, 168 - (d / 125) ** 2 * 26 + r(i + 7) * 12, Math.sin(a) * d * 0.55 + 10);
       tree.add(lf);
     }
     this.fruitMat = glowMat(1.5, 0xfff2c0);
-    const fruitGeo = new THREE.SphereGeometry(4.5, 6, 4);
-    for (let i = 0; i < 18; i++) {
-      const a = i * 2.4;
-      const rad = 30 + r(i + 11) * 90;
+    const fruitGeo = new THREE.SphereGeometry(4.6, 6, 4);
+    for (let i = 0; i < 36; i++) {
+      const a = i * 2.399 + 0.7, d = Math.sqrt((i + 0.5) / 36) * 118;
       const f = new THREE.Mesh(fruitGeo, this.fruitMat);
-      f.position.set(Math.cos(a) * rad, 140 + r(i + 5) * 60, Math.sin(a) * rad * 0.6 + 40);
+      f.position.set(Math.cos(a) * d, 150 - (d / 118) ** 2 * 26, Math.sin(a) * d * 0.55 + 18);
       tree.add(f);
     }
     this.add(tree);
@@ -479,20 +495,33 @@ export class TableScene {
     shot('orbit', [36, 510], [0, 1]);
     shot('scoop', [234, 780], [0, 1], 2);
     shot('kickback', [31, 300], [0, 1], 2);
+    T.topLanes.forEach((x, i) => put('lane' + i, x, 920, [0, -1]));
     for (const st of T.stations) put('station' + st.id, st.c[0] + st.n[0] * 30, st.c[1] + st.n[1] * 30, [-st.n[0], -st.n[1]]);
   }
 
+  // Jaredite barges, "tight like unto a dish": a bowl hull, a domed lid with a
+  // banded seam, and the shining stone set in a window at the bow.
   buildBarges() {
+    const wood = std(0xd0d0d0, { map: this.mats.wood.map, flatShading: true });
+    const bowlGeo = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
+    const lidGeo = new THREE.SphereGeometry(1, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2);
     this.barges = T.barges.map((b) => {
       const g = new THREE.Group();
-      g.position.copy(P(b.c[0], b.c[1], 18));
-      const hull = shadowed(new THREE.Mesh(new THREE.SphereGeometry(1, 14, 8), std(0xffffff, { map: this.mats.wood.map, flatShading: true })));
-      hull.scale.set(15, 11, 36);
-      hull.position.y = 4;
+      g.position.copy(P(b.c[0], b.c[1], 16));
+      const hull = shadowed(new THREE.Mesh(bowlGeo, wood));
+      hull.scale.set(15, 9, 38);
+      const lid = shadowed(new THREE.Mesh(lidGeo, wood));
+      lid.scale.set(14, 7, 36);
+      const band = shadowed(new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 4, 20), this.mats.metal));
+      band.rotation.x = Math.PI / 2;
+      band.scale.set(15, 38, 15);
       const mat = glowMat(0.05, 0xfff4d0);
-      const stone = new THREE.Mesh(new THREE.OctahedronGeometry(5, 0), mat);
-      stone.position.set(0, 16, 0);
-      g.add(hull, stone);
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 3), mat);
+      stone.position.set(0, 3, 36);
+      const hatch = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 2, 8), this.mats.dark));
+      hatch.position.set(0, 7, -8);
+      g.add(hull, lid, band, stone, hatch);
+      g.rotation.y = b.side === 'L' ? 0.08 : -0.08;
       this.add(g);
       return { g, mat, stone };
     });
@@ -547,14 +576,35 @@ export class TableScene {
     cliff.scale.set(70, 88, 60);
     cliff.position.copy(P(462, 1010, 0));
     this.add(cliff);
+    // Tiers of lit windows, corner towers with spires and flags, battlements.
     this.buildingMat = std(0x8a8a8a, { map: this.mats.stone.map, emissiveMap: windowTexture(), emissive: 0xffe8b0, emissiveIntensity: 0.5 });
+    const roof = std(0x5a5a5a, { flatShading: true });
     let h = 82;
-    for (const [w, hh, d] of [[80, 46, 50], [62, 36, 40], [46, 30, 30], [26, 22, 20]]) {
+    const tiers = [[80, 46, 50], [62, 36, 40], [46, 30, 30], [26, 22, 20]];
+    tiers.forEach(([w, hh, d], i) => {
+      const c = P(466, 1020, h + hh / 2);
       const tier = shadowed(new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), this.buildingMat));
-      tier.position.copy(P(466, 1020, h + hh / 2));
+      tier.position.copy(c);
       this.add(tier);
+      for (let k = -w / 2 + 3; k <= w / 2 - 3; k += 7) {
+        const merlon = shadowed(new THREE.Mesh(new THREE.BoxGeometry(4, 5, 4), this.mats.stone));
+        merlon.position.copy(c).add(new THREE.Vector3(k, hh / 2 + 2.5, d / 2 - 2));
+        this.add(merlon);
+      }
+      if (i < 2)
+        for (const sx of [-1, 1]) {
+          const tw = shadowed(new THREE.Mesh(new THREE.CylinderGeometry(6, 6.5, hh + 16, 8), this.buildingMat));
+          tw.position.copy(c).add(new THREE.Vector3(sx * (w / 2 + 2), 8, d / 2 - 4));
+          const spire = shadowed(new THREE.Mesh(new THREE.ConeGeometry(7.5, 16, 8), roof));
+          spire.position.copy(tw.position).add(new THREE.Vector3(0, (hh + 16) / 2 + 8, 0));
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 12, 4), this.mats.dark);
+          pole.position.copy(spire.position).add(new THREE.Vector3(0, 13, 0));
+          const flag = new THREE.Mesh(new THREE.BoxGeometry(8, 4, 0.6), glowMat(0.3, 0xffe8b0));
+          flag.position.copy(pole.position).add(new THREE.Vector3(4, 4, 0));
+          this.add(tw); this.add(spire); this.add(pole); this.add(flag);
+        }
       h += hh;
-    }
+    });
     this.buildingLight = this.pointLight(450, 975, 140, 0.15, 2, 0xffe8b0);
   }
 
@@ -643,6 +693,7 @@ export class TableScene {
       s.fig.visible = false;
       if (s.sprite) s.sprite.mesh.visible = game.state !== 'play' || vis > 0.5;
       s.light.intensity = (lit ? 0.9 + 0.15 * Math.sin(t * 3) : 0.03) + (gone > 0 ? 2 * gone : 0);
+      s.lamp.material.emissiveIntensity = lit ? 2.6 + 0.4 * Math.sin(t * 9 + i) : 0.08;
       s.tgt.material.emissiveIntensity = lit ? 0.3 + 1.6 * blink(7) : 0.05;
       const goal = game.litShots?.has('station' + i);
       for (const m of this.inserts['station' + i]) m.material.emissiveIntensity = goal ? 3.5 * blink(16) : lit ? 3 * blink(7) : 0.05;
@@ -657,6 +708,7 @@ export class TableScene {
     }
     this.inserts.kickback.forEach((m) => (m.material.emissiveIntensity = game.kickback ? 1.2 + blink(5) * 1.5 : 0.05));
     const orbitGoal = game.litShots?.has('orbit');
+    T.topLanes.forEach((_, i) => { for (const m of this.inserts['lane' + i]) m.material.emissiveIntensity = game.lanes?.[i] ? 2.6 : 0.05; });
     this.inserts.orbit.forEach((m, k) => (m.material.emissiveIntensity = orbitGoal ? 3.5 * blink(16) : Math.floor(t * 4 + 1) % 3 === k ? 1.2 : 0.05));
     const treeLit = game.modeReady && !game.mode && game.state === 'play';
     this.inserts.scoop.forEach((m, k) => (m.material.emissiveIntensity = f.scoop > 0 ? 3 * blink(20) : treeLit ? 3.5 * blink(10) : (Math.floor(t * 3) % 2 === k ? 1.2 : 0.05)));

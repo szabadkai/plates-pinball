@@ -208,7 +208,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (unpause()) { e.preventDefault(); return; }
   if (keys[e.code]) {
-    if (game.state === 'play') phys.setFlipper(keys[e.code], true);
+    if (game.state === 'play' && !game.tilted) phys.setFlipper(keys[e.code], true);
     else if (game.state === 'initials') game.initialsInput(keys[e.code]);
     e.preventDefault();
   }
@@ -224,6 +224,17 @@ window.addEventListener('keyup', (e) => {
 });
 
 const pointers = new Map();
+// A quick upward swipe while holding a flipper nudges the table (sideways if the
+// swipe leans left or right).
+const swipes = new Map();
+window.addEventListener('pointermove', (e) => {
+  const s = swipes.get(e.pointerId);
+  if (!s || s.done || game.state !== 'play' || e.timeStamp - s.t > 280) return;
+  const dx = e.clientX - s.x, dy = e.clientY - s.y;
+  if (dy > -38) return;
+  s.done = true;
+  phys.nudge(Math.abs(dx) > 28 ? Math.sign(dx) : 0);
+});
 function sideHeld(side) {
   for (const s of pointers.values()) if (s === side) return true;
   return false;
@@ -235,11 +246,13 @@ window.addEventListener('pointerdown', (e) => {
   if (game.state === 'initials') { game.initialsInput(side); return; }
   if (game.state !== 'play') { startOrPlunge(true); return; }
   pointers.set(e.pointerId, side);
-  phys.setFlipper(side, true);
+  swipes.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp, done: false });
+  if (!game.tilted) phys.setFlipper(side, true);
   if (side === 'R' && phys.balls.some((b) => phys.ballInLane(b))) phys.setPlunger(true);
 });
 const release = (e) => {
   const side = pointers.get(e.pointerId);
+  swipes.delete(e.pointerId);
   if (!side) return;
   pointers.delete(e.pointerId);
   if (!sideHeld(side)) {

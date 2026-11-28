@@ -44,6 +44,8 @@ export class Game {
     this.modeReady = true; // the tree starts the next journey
     this.litShots = new Set();
     this.combo = { n: 0, t: -10 };
+    this.lanes = [false, false, false];
+    this.bonusX = 1;
     this.skillUntil = 0;
     this.journeysDone = new Set();
     this.extraBalls = 0;
@@ -72,7 +74,46 @@ export class Game {
     this.sfx.play('start');
   }
 
+  // Nudges: three inside six seconds warn, a fourth tilts the ball (flippers
+  // dead, no scoring, no bonus) until it drains.
+  onNudge() {
+    if (this.tilted) return;
+    this.nudges = (this.nudges || []).filter((t) => this.time - t < 6);
+    this.nudges.push(this.time);
+    if (this.nudges.length === 3) this.say('tiltWarn');
+    if (this.nudges.length >= 4) {
+      this.tilted = true;
+      for (const side of ['L', 'R']) this.phys.setFlipper(side, false);
+      this.say('tilt');
+      this.sfx.play('drain');
+    }
+  }
+
+  // Top lanes: light all three for the next bonus multiplier. The flippers shift
+  // the lit lanes (lane change), as on real tables.
+  laneDone(i) {
+    if (this.lanes[i]) { this.add(2000); return; }
+    this.lanes[i] = true;
+    this.add(5000);
+    this.sfx.play('lane');
+    if (this.lanes.every(Boolean)) {
+      this.lanes = [false, false, false];
+      this.bonusX = Math.min(6, this.bonusX + 1);
+      this.add(25000);
+      this.say('lanes', `BONUS X${this.bonusX}`);
+      this.show = Math.max(this.show || 0, 0.8);
+    }
+  }
+
+  laneChange(side) {
+    const l = this.lanes;
+    this.lanes = side === 'L' ? [l[1], l[2], l[0]] : [l[2], l[0], l[1]];
+  }
+
   serve() {
+    this.bonusX = 1;
+    this.tilted = false;
+    this.nudges = [];
     this.phys.addBall();
     this.skillArmed = true;
     this.kickback = true;
@@ -181,8 +222,10 @@ export class Game {
 
   onEvent(e) {
     if (this.state !== 'play') return;
+    if (e.type === 'nudge') { this.onNudge(); return; }
+    if (this.tilted && !['drain', 'eject', 'launch'].includes(e.type)) return;
     switch (e.type) {
-      case 'flip': this.flash.flip[e.side] = 0.08; this.sfx.play('flip'); break;
+      case 'flip': this.flash.flip[e.side] = 0.08; this.sfx.play('flip'); this.laneChange(e.side); break;
       case 'bumper':
         this.add(1000);
         if (this.mode?.id === 'storm') this.modeScore(25000);
@@ -241,7 +284,8 @@ export class Game {
           this.add(15000);
           this.lightStone();
           if (!this.shot('orbit')) this.say('orbit');
-        } else if (e.id.startsWith('in') && !e.up) { this.add(1000); this.sfx.play('lane'); }
+        } else if (e.id.startsWith('lane') && !e.up) this.laneDone(+e.id[4]);
+        else if (e.id.startsWith('in') && !e.up) { this.add(1000); this.sfx.play('lane'); }
         else if (e.id === 'outL' && !e.up && this.kickback) this.fireKickback();
         else if (e.id.startsWith('out') && !e.up) { this.add(5000); this.sfx.play('lane'); }
         break;
@@ -448,9 +492,9 @@ export class Game {
     if (this.mode) this.endMode(false);
     this.sfx.play('drain');
     this.shake = Math.max(this.shake, 2);
-    const bonus = this.stones.filter(Boolean).length * 10000 + this.found * 15000;
+    const bonus = this.tilted ? 0 : (this.stones.filter(Boolean).length * 10000 + this.found * 15000 + 5000) * this.bonusX;
     this.add(bonus);
-    this.say('bonus', bonus.toLocaleString('en-US'));
+    this.say('bonus', (this.bonusX > 1 ? `${this.bonusX}X ` : '') + bonus.toLocaleString('en-US'));
     this.endTimer = 2.2;
   }
 

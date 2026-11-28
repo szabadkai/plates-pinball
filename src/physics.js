@@ -10,6 +10,7 @@ const MAXV = 4400;
 const RAMP_FRICTION = 320;
 const FLIP_UP = 34; // rad/s
 const FLIP_DOWN = 20;
+const FLIP_ACC = 3200; // rad/s^2: full speed after ~10 ms, so short taps make short strokes
 const rad = (d) => (d * Math.PI) / 180;
 
 function segsOf(points, opts) {
@@ -112,7 +113,7 @@ export class Physics {
   }
 
   nudge(dx) {
-    for (const b of this.balls) if (!b.ramp && !b.held) { b.vx += dx * 140; b.vy += 90; }
+    for (const b of this.balls) if (!b.ramp && !b.held) { b.vx += dx * 140; b.vy += dx ? 90 : 160; }
     this.events.push({ type: 'nudge' });
   }
 
@@ -138,10 +139,14 @@ export class Physics {
       const target = f.pressed ? f.upA : f.restA;
       const diff = target - f.angle;
       if (Math.abs(diff) < 1e-6) { f.omega = 0; continue; }
-      const sp = f.pressed ? FLIP_UP : FLIP_DOWN;
-      const stepA = Math.sign(diff) * Math.min(Math.abs(diff), sp * dt);
-      f.omega = stepA / dt;
-      f.angle += stepA;
+      const want = Math.sign(diff) * (f.pressed ? FLIP_UP : FLIP_DOWN);
+      f.omega += Math.max(-FLIP_ACC * dt, Math.min(FLIP_ACC * dt, want - f.omega));
+      const stepA = f.omega * dt;
+      if (Math.sign(stepA) === Math.sign(diff) && Math.abs(stepA) >= Math.abs(diff)) { f.angle = target; f.omega = 0; continue; }
+      // Reversing mid-stroke: it decelerates first, but never leaves its travel.
+      const lo = Math.min(f.restA, f.upA), hi = Math.max(f.restA, f.upA);
+      f.angle = Math.max(lo, Math.min(hi, f.angle + stepA));
+      if (f.angle === lo || f.angle === hi) f.omega = 0;
     }
 
     for (const b of this.balls) {
@@ -289,8 +294,9 @@ export class Physics {
     const rvx = b.vx - svx, rvy = b.vy - svy;
     const vn = rvx * nx + rvy * ny;
     if (vn >= 0) return;
-    const e = -vn < 80 ? 0 : 0.42;
-    if (-vn > 80 || Math.abs(f.omega) > 1) b.lastFlip = this.time;
+    // A resting flipper's rubber soaks up the hit (live catch); a swinging one bats it.
+    const e = -vn < 80 ? 0 : Math.abs(f.omega) < 1 ? 0.18 : 0.42;
+    b.lastFlip = this.time;
     b.vx = rvx - (1 + e) * vn * nx + svx;
     b.vy = rvy - (1 + e) * vn * ny + svy;
   }

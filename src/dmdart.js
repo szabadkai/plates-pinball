@@ -35,6 +35,25 @@ function toPic(img, box, h = 32) {
   return { w, h, px };
 }
 
+// Hand-drawn pictures (sprites/dmd/*.png, greys #595959 / #a6a6a6 / white on
+// transparent) replace the concept crops where they exist.
+const DRAWN = ['tree', 'building', 'plates'];
+function drawnPic(img) {
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  const px = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    if (d[i * 4 + 3] < 128) continue;
+    const l = d[i * 4] / 255;
+    px[i] = l > 0.8 ? 1 : l > 0.5 ? 0.65 : 0.35;
+  }
+  return { w, h, px };
+}
+
 // The wanderer as a lit figure: body dim, rim and lantern bright.
 function wandererPic(img) {
   const w = img.naturalWidth, h = img.naturalHeight;
@@ -60,6 +79,9 @@ export async function loadPictures() {
       imgs[src] ??= await load(src);
       pics[name] = toPic(imgs[src], box);
     } catch { /* missing art: the scene shows text only */ }
+  }
+  for (const name of DRAWN) {
+    try { pics[name] = drawnPic(await load(`sprites/dmd/${name}.png`)); } catch { /* keep the crop */ }
   }
   try { pics.wanderer = wandererPic(await load('sprites/wanderer/wanderer.png')); } catch { /* text only */ }
   if (pics.wanderer) {
