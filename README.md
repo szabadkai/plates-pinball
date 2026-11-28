@@ -55,7 +55,7 @@ The display's corner cycles through what's left to do: stones, wanderers found a
 
 ## Palettes
 
-The post pass flattens every frame to a six-tone ramp. Press **P** to cycle through them. The colour palette keeps the six tones but gives each material its own ramp ([`src/colors.js`](src/colors.js)).
+The post pass flattens every frame to a six-tone ramp. Press **P** to cycle through them. The colour palette (the default) keeps the six tones but gives each material its own ramp ([`src/colors.js`](src/colors.js)).
 
 <table>
   <tr>

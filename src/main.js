@@ -82,7 +82,7 @@ function setPalette(i) {
   document.documentElement.style.setProperty('--ink', p.light);
   document.documentElement.style.setProperty('--ground', p.dark);
 }
-setPalette(0);
+setPalette(PALETTES.findIndex((p) => p.mode === 'colour'));
 
 // Camera: the table fills the width; the camera pans along its own up axis
 // (a pure screen-space shift for the focal plane) to follow the ball, in whole-pixel
