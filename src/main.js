@@ -4,6 +4,7 @@ import { Physics } from './physics.js';
 import { Game } from './game.js';
 import { TableScene } from './scene.js';
 import { makePost, PALETTES } from './post.js';
+import { familyClassifier } from './colors.js';
 import { DMD } from './dmd.js';
 import { Sfx } from './sfx.js';
 import { Voice } from './voice.js';
@@ -48,7 +49,26 @@ let platesOn = false;
 }
 const post = makePost();
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 60);
-const normalMat = new THREE.MeshNormalMaterial();
+// Normal pass: view-space normals like MeshNormalMaterial, plus the material's colour
+// family in alpha for the colour palette (set per object as it draws).
+const normalMat = new THREE.ShaderMaterial({
+  uniforms: { fam: { value: 0 } },
+  vertexShader: 'varying vec3 vN; void main() { vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform float fam; varying vec3 vN; void main() { gl_FragColor = vec4(normalize(vN) * 0.5 + 0.5, fam / 31.0); }',
+});
+{
+  const { classify } = familyClassifier(table);
+  function setFam(r, s, c, g, material) {
+    if (material !== normalMat) return;
+    normalMat.uniforms.fam.value = this.userData.fam;
+    normalMat.uniformsNeedUpdate = true;
+  }
+  table.scene.traverse((o) => {
+    if (!o.material || o.material.colorWrite === false) return;
+    o.userData.fam = classify(o.material);
+    o.onBeforeRender = setFam;
+  });
+}
 let rtColor, rtNormal;
 let paletteIx = 0;
 

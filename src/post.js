@@ -2,9 +2,13 @@
 // (flat tone bands from a small palette ramp). The old ordered dither stays as
 // an alternative palette mode.
 import * as THREE from 'three';
+import { familyTexture } from './colors.js';
 
 export const PALETTES = [
   { name: 'gold', mode: 'bands', ramp: ['#0b0805', '#3a2914', '#60441c', '#a07430', '#dcaa4c', '#fff0b0'] },
+  // Colour: each material family its own ramp (src/colors.js); the ramp here is for the
+  // sprites, display and plates.
+  { name: 'colour', mode: 'colour', ramp: ['#0b0805', '#3a2914', '#60441c', '#a07430', '#dcaa4c', '#fff0b0'] },
   { name: 'bone', mode: 'bands', ramp: ['#0a0a0c', '#2e2e32', '#4c4b4c', '#807d78', '#bdb8ad', '#f4f0e6'] },
   { name: 'gold dither', mode: 'dither', ramp: ['#0d0905', '#0d0905', '#0d0905', '#f2c45a', '#f2c45a', '#f2c45a'] },
 ];
@@ -21,6 +25,8 @@ export function makePost() {
       far: { value: 100 },
       ramp: { value: Array.from({ length: 6 }, () => new THREE.Color()) },
       dither: { value: 0 },
+      colour: { value: 0 },
+      famRamp: { value: familyTexture() },
       exposure: { value: 2.3 },
       raw: { value: 0 },
     },
@@ -29,9 +35,9 @@ export function makePost() {
       void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
     `,
     fragmentShader: /* glsl */ `
-      uniform sampler2D tColor, tDepth, tNormal;
+      uniform sampler2D tColor, tDepth, tNormal, famRamp;
       uniform vec2 res;
-      uniform float near, far, exposure, raw, dither;
+      uniform float near, far, exposure, raw, dither, colour;
       uniform vec3 ramp[6];
       varying vec2 vUv;
 
@@ -103,6 +109,13 @@ export function makePost() {
           outc = rampAt(level);
         }
         if (sil) outc = ramp[0];
+        if (colour > 0.5 && dither < 0.5) {
+          // The normal pass carries the material family in alpha (main.js famMat).
+          float fam = floor(texture2D(tNormal, vUv).a * 31.0 + 0.5);
+          int level = sil ? 0 : int(clamp(t, 0.0, 0.999) * 6.0);
+          if (!sil) { if (rim) level = max(level + 1, 2); else if (occ >= 3.0) level = max(level - 1, 0); }
+          outc = texture2D(famRamp, vec2((float(level) + 0.5) / 6.0, (fam + 0.5) / 32.0)).rgb;
+        }
         if (raw > 0.5) outc = vec3(clamp(t, 0.0, 1.0)) * (sil ? 0.3 : 1.0);
         gl_FragColor = vec4(outc, 1.0);
       }
@@ -120,6 +133,7 @@ export function makePost() {
     setPalette(p) {
       p.ramp.forEach((hex, i) => mat.uniforms.ramp.value[i].setStyle(hex, THREE.LinearSRGBColorSpace));
       mat.uniforms.dither.value = p.mode === 'dither' ? 1 : 0;
+      mat.uniforms.colour.value = p.mode === 'colour' ? 1 : 0;
     },
     render(renderer) {
       renderer.setRenderTarget(null);
