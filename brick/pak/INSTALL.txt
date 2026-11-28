@@ -1,0 +1,8 @@
+THE THREE WANDERERS for the TrimUI Brick (MinUI)
+
+Copy the folder "The Three Wanderers.pak" to Tools/tg5040/ on your MinUI SD card
+(create the folders if they don't exist). It appears under Tools.
+
+Controls: L1/L2 or d-pad left = left flipper, R1/R2/A or d-pad right = right flipper,
+B or d-pad down = plunger, Start = start/pause, Menu = pause then quit,
+Select = palette, Y/X/d-pad up = nudge.

@@ -1,0 +1,28 @@
+name: Brick pak
+# Builds the TrimUI Brick MinUI pak (brick/) and attaches it to each published release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  pak:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg zip
+      - run: make -C brick bake pak
+      - run: cd brick/build/pak && cp ../../pak/INSTALL.txt . && zip -qr "$GITHUB_WORKSPACE/the-three-wanderers-brick.zip" INSTALL.txt "The Three Wanderers.pak"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-three-wanderers-brick
+          path: the-three-wanderers-brick.zip
+      - if: github.event_name == 'release'
+        run: gh release upload "$TAG" the-three-wanderers-brick.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
